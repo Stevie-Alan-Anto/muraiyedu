@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>முறையீடு · Muraiyedu</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%275%27 fill=%27%2312343b%27/%3E%3Cpath fill=%27%23f6b800%27 d=%27M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--lake:#12343b;--lake2:#1d4c57;--turmeric:#f6b800;--ink:#fff9e6;--green:#2ead5b;--red:#e5483b;--line:#3b7380}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--lake);color:var(--ink);font-family:"Noto Sans Tamil",system-ui,sans-serif;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overflow-x:hidden}
+header{padding:14px 20px 0;display:flex;align-items:baseline;gap:10px}
+header b{font-size:1.5rem;font-weight:800}
+header span{opacity:.7;font-size:.95rem}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px 22px}
+#prompt{font-size:clamp(1.5rem,6vw,2.2rem);font-weight:700;line-height:1.45;text-align:center;min-height:5.6em;display:flex;align-items:center;justify-content:center;margin:0;width:100%;max-width:520px;background:var(--lake2);border-radius:26px;padding:18px 20px;border-bottom:5px solid var(--line)}
+#heard{font-size:1.1rem;text-align:center;margin:0;padding:8px 16px;border-radius:14px;background:rgba(255,249,230,.1);max-width:520px}
+#heard:empty{display:none}
+#mic{width:min(56vw,230px);aspect-ratio:1;border-radius:50%;border:0;background:var(--turmeric);color:var(--lake);
+  display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 10px rgba(246,184,0,.22);transition:background .2s}
+#mic svg{width:46%;height:46%}
+#mic:focus-visible,.choice:focus-visible,#status:focus-visible{outline:4px solid #fff;outline-offset:4px}
+body[data-state=listening] #mic{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+body[data-state=speaking] #mic{background:#fff}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 8px rgba(229,72,59,.3)}50%{box-shadow:0 0 0 26px rgba(229,72,59,.08)}}
+@media (prefers-reduced-motion:reduce){body[data-state=listening] #mic{animation:none}}
+#hint{font-size:1.2rem;font-weight:700;margin:0;text-align:center;min-height:1.6em}
+body[data-state=listening] #hint{color:#ff9a8f}
+#flow{display:flex;gap:8px;align-items:center;font-size:.85rem;opacity:.9}
+#flow i{width:11px;height:11px;border-radius:50%;background:var(--lake2);border:2px solid var(--line)}
+#flow i.on{background:var(--turmeric);border-color:var(--turmeric)}
+#flow i.ok{background:var(--green);border-color:var(--green)}
+#status small{display:block;font-size:.8rem;font-weight:500;opacity:.8}
+#status{width:100%;max-width:420px;padding:18px;font:inherit;font-size:1.6rem;font-weight:800;border-radius:18px;
+  border:3px solid var(--turmeric);background:transparent;color:var(--turmeric);cursor:pointer}
+#voicewarn{margin:10px 18px 0;padding:10px 14px;border-radius:12px;background:var(--red);color:#fff;font-size:.95rem;line-height:1.4}
+#choices.keys{grid-template-columns:repeat(3,1fr);max-width:340px}
+#choices.keys .choice{font-size:1.8rem;min-height:68px}
+#heard.big{font-size:2.4rem;letter-spacing:.3em;font-weight:800}
+#choices{width:100%;max-width:520px;display:grid;gap:12px}
+#choices.cats{grid-template-columns:1fr 1fr}
+#choices.wards{grid-template-columns:repeat(4,1fr);max-height:44vh;overflow:auto}
+#choices.yn{grid-template-columns:1fr 1fr}
+.choice{border:0;border-radius:16px;background:var(--lake2);color:var(--ink);font:inherit;font-weight:700;font-size:1.3rem;
+  padding:16px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;min-height:64px;border-bottom:4px solid var(--line)}
+.choice .ic{font-size:2.4rem}
+#done{position:fixed;inset:0;background:var(--lake);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;z-index:5}
+#done.show{display:flex}
+#tick{width:140px;height:140px;border-radius:50%;background:var(--green);display:grid;place-items:center}
+#tick svg{width:84px;height:84px}
+#refno{font-size:clamp(3.4rem,18vw,5.5rem);font-weight:800;letter-spacing:.18em;color:var(--turmeric);margin:0}
+#donemsg{font-size:1.6rem;font-weight:700;margin:0}
+#done button{margin-top:18px;padding:16px 34px;font:inherit;font-size:1.4rem;font-weight:700;border-radius:16px;border:0;background:var(--turmeric);color:var(--lake)}
+#steps{display:flex;gap:6px;width:100%;max-width:420px}
+#steps i{flex:1;height:10px;border-radius:5px;background:var(--lake2)}
+#steps i.on{background:var(--green)}
+</style>
+</head>
+<body data-state="idle">
+<header><b>முறையீடு</b><span>Muraiyedu</span></header>
+<div id="voicewarn" hidden></div>
+<main>
+  <p id="prompt" aria-live="polite">புகார் சொல்ல மைக்கை தொடுங்கள்</p>
+  <div id="choices"></div>
+  <p id="heard"></p>
+  <button id="mic" aria-label="Speak / பேசுங்கள்"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg></button>
+  <p id="hint">தொடுங்கள் · பேசுங்கள்</p>
+  <div id="flow" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <button id="status">நிலை<small>Check status</small></button>
+</main>
+<div id="done" role="alert">
+  <div id="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></div>
+  <p id="donemsg"></p>
+  <p id="refno"></p>
+  <div id="steps"><i></i><i></i><i></i><i></i></div>
+  <button id="doneok">சரி</button>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+const T = {
+  idle: "புகார் சொல்ல மைக்கை தொடுங்கள்",
+  consent: "வணக்கம். உங்கள் புகார் நகராட்சிக்கு அனுப்பப்படும். தொடரலாமா? ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+  yesNo: "ஆம் அல்லது இல்லை என்று சொல்லுங்கள்.",
+  noConsent: "சரி. நன்றி. தேவைப்படும்போது மீண்டும் வாருங்கள்.",
+  complaint: "என்ன பிரச்சனை? எங்கே? சொல்லுங்கள்.",
+  noise: "சத்தம் அதிகமாக உள்ளது. மீண்டும் சொல்லுங்கள்.",
+  askCat: "என்ன பிரச்சனை? தண்ணீர், சாக்கடை, தெருவிளக்கு, குப்பை, அல்லது சாலை?",
+  askLandmark: "அருகில் எந்த கோயில், கடை அல்லது பள்ளி உள்ளது?",
+  correct: "சரியா?",
+  whatWrong: "எது தவறு? பிரச்சனையா, இடமா?",
+  reProblem: "என்ன பிரச்சனை? மீண்டும் சொல்லுங்கள்.",
+  reLocation: "எந்த வார்டு? அருகில் எந்த கோயில், கடை அல்லது பள்ளி உள்ளது?",
+  bye: "நன்றி. மீண்டும் முயற்சி செய்யுங்கள்.",
+  pickCat: "பிரச்சனையை தொடுங்கள்.",
+  pickWard: "வார்டு எண்ணை தொடுங்கள்.",
+  saved: "உங்கள் புகார் பதிவு செய்யப்பட்டது.",
+  review: "உங்கள் புகார் அதிகாரியின் பார்வைக்கு அனுப்பப்பட்டது.",
+  saveFail: "இப்போது பதிவு செய்ய முடியவில்லை. மீண்டும் முயற்சி செய்யுங்கள்.",
+  yourNo: n => `உங்கள் எண் ${n.split("").join(" ")}.`,
+  statusAsk: "உங்கள் எண்ணை சொல்லுங்கள்.",
+  refRetry: "எண் புரியவில்லை. மீண்டும் சொல்லுங்கள்.",
+  notFound: "இந்த எண் கிடைக்கவில்லை.",
+  noSR: "இந்த உலாவியில் குரல் வசதி இல்லை. Chrome பயன்படுத்துங்கள்.",
+  noWard: "வார்டு தெரியவில்லை",
+  st: {
+    received: "உங்கள் புகார் பெறப்பட்டது.",
+    grouped: "உங்கள் புகார் மற்ற புகார்களுடன் சேர்க்கப்பட்டுள்ளது.",
+    assigned: "உங்கள் புகார் ஊழியருக்கு ஒதுக்கப்பட்டுள்ளது.",
+    fixed: "பிரச்சனை சரிசெய்யப்பட்டது.",
+    needs_review: "உங்கள் புகார் அதிகாரியின் பார்வையில் உள்ளது."
+  }
+};
+// short = button label; say = spoken read-back
+const CATS = [
+  {value: "water", icon: "💧", label: "குடிநீர்", say: "குடிநீர் குழாய் கசிவு"},
+  {value: "drainage", icon: "🕳️", label: "சாக்கடை", say: "சாக்கடை அடைப்பு"},
+  {value: "lighting", icon: "💡", label: "தெருவிளக்கு", say: "தெருவிளக்கு பழுது"},
+  {value: "garbage", icon: "🗑️", label: "குப்பை", say: "குப்பை அகற்றல்"},
+  {value: "road", icon: "🛣️", label: "சாலை", say: "சாலை பழுது"},
+];
+const catSay = c => (CATS.find(x => x.value === c) || {say: "பிரச்சனை தெளிவாக இல்லை"}).say;
+
+// ---------- run control ----------
+let run = 0, rec = null;
+const CANCEL = {cancel: true}, END = {end: true};
+const chk = id => { if (id !== run) throw CANCEL; };
+const HINT = {idle: "தொடுங்கள் · பேசுங்கள்", listening: "கேட்கிறேன்… பேசுங்கள்", speaking: "கவனியுங்கள்…"};
+let busyFlag = false;
+const setState = s => { document.body.dataset.state = s; $("#hint").textContent = (busyFlag || s !== "idle") ? (HINT[s] || "") : HINT.idle; };
+const setStep = n => document.querySelectorAll("#flow i").forEach((el, i) => { el.className = i < n - 1 ? "ok" : i === n - 1 ? "on" : ""; });
+const show = t => $("#prompt").textContent = t;
+const heard = t => $("#heard").textContent = t || "";
+
+function cancelAll() {
+  run++; busy = false; busyFlag = false; setStep(0);
+  try { rec && rec.abort(); } catch (e) {}
+  speechSynthesis.cancel();
+  $("#choices").innerHTML = ""; $("#choices").className = "";
+  setState("idle");
+}
+
+// ---------- speech out ----------
+function taVoice() { return speechSynthesis.getVoices().find(v => /^ta/i.test(v.lang)); }
+function speak(text, id = run) {
+  show(text);
+  return new Promise(resolve => {
+    setState("speaking");
+    speechSynthesis.cancel();
+    // Some Tamil voices read '.' aloud as "dot"; speak a copy with pauses as commas, show the original.
+    if (!taVoice()) {   // an English voice spells Tamil letters aloud ("dot"...): stay silent, show the text, warn once
+      const w = $("#voicewarn"); w.hidden = false;
+      w.textContent = "தமிழ் குரல் இல்லை. No Tamil voice found. Mac: System Settings > Accessibility > Spoken Content > System Voice > Manage Voices > Tamil, then restart Chrome. Android: install Google Speech Services > Tamil.";
+      setTimeout(resolve, Math.max(1800, text.length * 70)); return;
+    }
+    const spoken = text.replace(/[.?!…|]+/g, ", ").replace(/\s*,\s*(,\s*)+/g, ", ").replace(/\s+/g, " ").trim();
+    const u = new SpeechSynthesisUtterance(spoken);
+    u.lang = "ta-IN"; u.rate = 0.9;
+    const v = taVoice(); if (v) u.voice = v;
+    let done = false;
+    const fin = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
+    const timer = setTimeout(fin, Math.max(2500, text.length * 130 + 1500)); // TTS can stall on cheap phones
+    u.onend = fin; u.onerror = fin;
+    speechSynthesis.speak(u);
+  }).then(() => { if (id === run) setState("idle"); });
+}
+
+// ---------- speech in ----------
+function listen({maxMs = 30000, silenceMs = 2000, firstMs = 5000} = {}) {
+  return new Promise(resolve => {
+    const r = new SR(); rec = r;
+    r.lang = "ta-IN"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    let finals = [], confs = [], interim = "", done = false, sil, first, max;
+    const finish = () => {
+      if (done) return; done = true;
+      clearTimeout(sil); clearTimeout(first); clearTimeout(max);
+      try { r.stop(); } catch (e) {}
+      const text = (finals.join(" ") + " " + interim).trim();
+      const known = confs.filter(c => c > 0);   // Chrome reports 0 when it has no score
+      resolve({text, silent: !text, confidence: known.length ? known.reduce((a, b) => a + b) / known.length : null});
+    };
+    r.onresult = e => {
+      clearTimeout(first); finals = []; confs = []; interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) { finals.push(res[0].transcript); confs.push(res[0].confidence); }
+        else interim += res[0].transcript;
+      }
+      heard((finals.join(" ") + " " + interim).trim());
+      clearTimeout(sil); sil = setTimeout(finish, silenceMs);   // stop after 2 s of silence
+    };
+    r.onerror = finish; r.onend = finish;
+    first = setTimeout(finish, firstMs);   // no speech at all -> 5 s
+    max = setTimeout(finish, maxMs);       // hard cap (30 s for the complaint)
+    heard(""); setState("listening");
+    try { r.start(); } catch (e) { finish(); }
+  });
+}
+
+// ask once; if silent wait 5 s, repeat the prompt once, then end politely
+let askStop = false;   // lets the status screen cancel its background voice question once keys win
+async function ask(id, prompt, opts) {
+  for (let n = 0; n < 2; n++) {
+    if (askStop) throw CANCEL;
+    await speak(prompt, id); chk(id); if (askStop) throw CANCEL;
+    const r = await listen(opts); chk(id); if (askStop) throw CANCEL; setState("idle");
+    if (!r.silent) return r;
+  }
+  throw END;
+}
+
+const isYes = t => /ஆம்|ஆமா|ஆமாம்|ஆங்|\baa?m+a?m?\b|\bamam\b|\byes\b|\byeah\b|\byep\b/i.test(t) && !isNo(t);
+const isNo = t => /இல்லை|இல்ல|\billai\b|\billa\b|\bno\b|\bnope\b|வேண்டாம்|\bvendam\b/i.test(t);
+
+// ---------- big-button choices (fallback) ----------
+function choose(items, cls) {
+  return new Promise(resolve => {
+    const box = $("#choices"); box.className = cls; box.innerHTML = "";
+    items.forEach(it => {
+      const b = document.createElement("button");
+      b.className = "choice";
+      b.innerHTML = (it.icon ? `<span class="ic">${it.icon}</span>` : "") + `<span>${it.label}</span>`;
+      b.onclick = async () => { box.innerHTML = ""; box.className = ""; await speak(it.say || it.label); resolve(it.value); };
+      box.appendChild(b);
+    });
+  });
+}
+async function pickCategory(id) {
+  speak(T.pickCat, id);
+  const v = await choose(CATS, "cats"); chk(id); return v;
+}
+async function pickWard(id) {
+  speak(T.pickWard, id);
+  const wards = Array.from({length: 24}, (_, i) => ({value: i + 1, label: String(i + 1), say: `வார்டு ${i + 1}`}));
+  const v = await choose(wards, "wards"); chk(id); return v;
+}
+
+// ---------- api ----------
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : undefined);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+const understand = text => api("/api/understand", {text});
+
+// ---------- complaint flow ----------
+async function complaintFlow(id) {
+  // 1. consent
+  if (SR) {
+    let ok = false;
+    for (let n = 0; n < 2 && !ok; n++) {
+      const r = await ask(id, n ? T.yesNo : T.consent, {maxMs: 8000, silenceMs: 1500});
+      if (isYes(r.text)) ok = true;
+      else if (isNo(r.text)) { await speak(T.noConsent, id); return; }
+    }
+    if (!ok) throw END;
+  } else {
+    speak(T.consent, id);
+    const v = await choose([{value: 1, label: "ஆம்", say: "ஆம்"}, {value: 0, label: "இல்லை", say: "இல்லை"}], "yn"); chk(id);
+    if (!v) { await speak(T.noConsent, id); return; }
+  }
+
+  setStep(2);
+  // 2. complaint (up to 30 s, 2 s silence stop; 2 retries when noisy)
+  let d = {category: null, ward: null, landmark: null, duration: null}, raw = "", conf = null, usedButtons = false;
+  if (SR) {
+    let prompt = T.complaint, noisy = 0;
+    while (true) {
+      const r = await ask(id, prompt);
+      const words = r.text.split(/\s+/).filter(Boolean).length;
+      if ((r.confidence !== null && r.confidence < 0.6) || words < 3) {
+        if (noisy++ >= 2) { usedButtons = true; break; }
+        prompt = T.noise; continue;
+      }
+      raw = r.text; conf = r.confidence; break;
+    }
+  } else usedButtons = true;
+
+  if (usedButtons) {
+    d.category = await pickCategory(id);
+    d.ward = await pickWard(id);
+    raw = "[button input]";
+  } else {
+    // 3. understand
+    d = await understand(raw); chk(id);
+    // 4. fill gaps, one question at a time
+    if (!d.category) {
+      const r = await ask(id, T.askCat); const u = await understand(r.text); chk(id);
+      raw += " | " + r.text; d.category = u.category; d.duration = d.duration || u.duration;
+      d.ward = d.ward || u.ward; d.landmark = d.landmark || u.landmark;
+      if (!d.category) d.category = await pickCategory(id);
+    }
+    if (!d.ward && !d.landmark) {
+      const r = await ask(id, T.askLandmark); const u = await understand(r.text); chk(id);
+      raw += " | " + r.text; d.ward = u.ward; d.landmark = u.landmark;
+    }
+  }
+
+  setStep(3);
+  // 5. mandatory confirmation
+  let fails = 0, needsReview = false;
+  const summary = () => `${catSay(d.category)}, ${d.ward ? "வார்டு " + d.ward : T.noWard}${d.landmark ? ", " + d.landmark : ""}.`;
+  while (true) {
+    const r = await ask(id, `${summary()} ${T.correct}`, {maxMs: 8000, silenceMs: 1500});
+    if (isYes(r.text)) break;
+    if (++fails >= 3) { needsReview = true; break; }
+    if (!isNo(r.text)) { await speak(T.yesNo, id); continue; }
+    const w = await ask(id, T.whatWrong, {maxMs: 8000, silenceMs: 1500});
+    if (/இடம்|இடத்|\bidam\b|location|place/i.test(w.text) && !/பிரச்சன|problem/i.test(w.text)) {
+      const l = await ask(id, T.reLocation); const u = await understand(l.text); chk(id);   // re-record only the place
+      raw += " | " + l.text; d.ward = u.ward; d.landmark = u.landmark;
+    } else {
+      const p = await ask(id, T.reProblem); const u = await understand(p.text); chk(id);  // re-record only the problem
+      raw += " | " + p.text; if (u.category) d.category = u.category; if (u.duration) d.duration = u.duration;
+    }
+  }
+
+  setStep(4);
+  // 6. save + speak reference twice
+  let res;
+  try {
+    res = await api("/api/complaints", {raw_text: raw, category: d.category, ward: d.ward, landmark: d.landmark,
+      duration: d.duration, confidence: conf, needs_review: needsReview});
+  } catch (e) { await speak(T.saveFail, id); return; }
+  chk(id);
+  $("#donemsg").textContent = needsReview ? T.review : T.saved;
+  $("#refno").textContent = res.reference;
+  $("#done").classList.add("show");
+  await speak(needsReview ? T.review : T.saved, id);
+  await speak(T.yourNo(res.reference), id);
+  await speak(T.yourNo(res.reference), id);
+}
+
+// ---------- status flow ----------
+// Big number keys show at once (tap 4 digits); the mic also listens. Whichever finishes first wins.
+function keypad() {
+  const box = $("#choices"), h = $("#heard");
+  let v = "", resolve;
+  const p = new Promise(r => resolve = r);
+  box.className = "keys"; box.innerHTML = ""; h.classList.add("big");
+  const upd = () => { h.textContent = v.padEnd(4, "•").split("").join(" "); };
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0"].forEach(k => {
+    const b = document.createElement("button"); b.className = "choice"; b.textContent = k; b.setAttribute("aria-label", k);
+    b.onclick = () => {
+      if (k === "⌫") v = v.slice(0, -1); else v += k;
+      upd(); if (v.length === 4) resolve(v);
+    };
+    box.appendChild(b);
+  });
+  upd();
+  return p;
+}
+async function statusFlow(id) {
+  askStop = false;
+  const voice = (async () => {
+    if (!SR) return new Promise(() => {});
+    for (let n = 0; n < 2; n++) {
+      let r;
+      try { r = await ask(id, n ? T.refRetry : T.statusAsk, {maxMs: 10000, silenceMs: 2000}); }
+      catch (e) { if (e === END || e === CANCEL) return new Promise(() => {}); throw e; }   // silence: keys stay on screen
+      const ref = (await api("/api/parse_ref", {text: r.text})).reference;
+      if (ref) return ref;
+    }
+    return new Promise(() => {});
+  })();
+  show(T.statusAsk);
+  const ref = await Promise.race([keypad(), voice]); askStop = true; chk(id);
+  try { rec && rec.abort(); } catch (e) {}
+  speechSynthesis.cancel();
+  $("#choices").innerHTML = ""; $("#choices").className = ""; $("#heard").classList.remove("big"); heard("");
+  let s;
+  try { s = await api("/api/status/" + ref); } catch (e) { await speak(T.notFound, id); return; }
+  chk(id);
+  $("#donemsg").textContent = T.st[s.status] || T.st.received;
+  $("#refno").textContent = ref;
+  const order = ["received", "grouped", "assigned", "fixed"], k = order.indexOf(s.status);
+  document.querySelectorAll("#steps i").forEach((el, i) => el.classList.toggle("on", i <= Math.max(k, 0)));
+  $("#done").classList.add("show");
+  await speak(T.st[s.status] || T.st.received, id);
+}
+
+// ---------- wiring ----------
+let busy = false;
+async function start(flow) {
+  cancelAll(); const id = run; heard(""); busy = true; busyFlag = true; setStep(1);
+  $("#done").classList.remove("show");
+  document.querySelectorAll("#steps i").forEach(el => el.classList.remove("on"));
+  try { await flow(id); }
+  catch (e) {
+    if (e === END) { try { await speak(T.bye, id); } catch (x) {} }
+    else if (e !== CANCEL) console.error(e);
+  }
+  if (id === run) { busy = false; busyFlag = false; setState("idle"); setStep(0); }
+}
+$("#mic").onclick = () => {
+  if (busy) { cancelAll(); busy = false; busyFlag = false; setState("idle"); setStep(0); show(T.idle); return; }
+  start(complaintFlow);
+};
+$("#status").onclick = () => start(statusFlow);
+$("#doneok").onclick = () => { $("#done").classList.remove("show"); cancelAll(); show(T.idle); };
+speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices();
+if (!SR) $("#hint").textContent = T.noSR;
+</script>
+</body>
+</html>

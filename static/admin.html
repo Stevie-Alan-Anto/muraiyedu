@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Muraiyedu · Officer dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--panel:#fff;--ink:#14282c;--muted:#5b6f73;--lake:#12343b;--turmeric:#f6b800;--line:#d5dedd;
+  --red:#c8372d;--redbg:#fde8e5;--green:#1f8a46}
+@media (prefers-color-scheme:dark){:root{--bg:#0d2227;--panel:#14323a;--ink:#eef4f2;--muted:#9bb3b6;--line:#2c5560;--redbg:#4a1f1f;--red:#ff8a7e;--green:#5fd18a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Noto Sans Tamil",system-ui,sans-serif}
+header{background:var(--lake);color:#fff9e6;padding:14px 28px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.25rem}
+header .sp{flex:1}
+.sim{background:var(--turmeric);color:#12343b;font-weight:700;padding:3px 10px;border-radius:6px;font-size:.85rem}
+button,select{font:inherit}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn.primary{background:var(--turmeric);border-color:var(--turmeric);color:#12343b;font-weight:700}
+header .btn{background:transparent;color:#fff9e6;border-color:#3b7380}
+main{padding:20px 28px;max-width:1200px;margin:auto}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:18px;overflow:hidden}
+section h2{margin:0;padding:12px 16px;font-size:1.05rem;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.wardspike{color:var(--red);font-weight:700;font-size:.9rem}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:820px}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--muted);font-weight:500;font-size:.85rem}
+tr.spike td{background:var(--redbg)}
+tr.spike td:first-child{box-shadow:inset 4px 0 0 var(--red)}
+.badge{display:inline-block;border-radius:6px;padding:1px 8px;font-size:.8rem;font-weight:700}
+.b-spike{background:var(--red);color:#fff}
+.b-flag{background:var(--turmeric);color:#12343b;margin-right:4px}
+.muted{color:var(--muted);font-size:.85rem}
+.detail td{background:var(--bg)}
+.detail table{min-width:0}
+.detail .c{display:flex;gap:10px;padding:5px 0;align-items:flex-start}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:20px;min-width:320px}
+dialog label{display:block;margin:10px 0 4px;color:var(--muted);font-size:.85rem}
+dialog input,dialog select{width:100%;padding:7px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid var(--turmeric);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Muraiyedu · Officer dashboard / அதிகாரி பலகை</h1>
+  <span id="simtag" class="sim" hidden>SIMULATED DATA</span>
+  <span class="sp"></span>
+  <span id="upd" class="muted"></span>
+  <button class="btn" id="merge">Merge selected</button>
+  <button class="btn" id="refresh">Refresh</button>
+</header>
+<main id="root"><div class="empty">Loading…</div></main>
+<dialog id="dlg">
+  <form method="dialog" id="dform">
+    <strong>Relabel group</strong>
+    <label>Label (optional)</label><input id="d_label">
+    <label>Category</label><select id="d_cat"></select>
+    <label>Ward</label><input id="d_ward" type="number" min="1" max="99">
+    <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn" value="cancel">Cancel</button><button class="btn primary" value="ok">Save</button>
+    </div>
+  </form>
+</dialog>
+<script>
+const CAT = {water:"Water · குடிநீர்", drainage:"Drainage · சாக்கடை", lighting:"Street light · தெருவிளக்கு",
+  garbage:"Garbage · குப்பை", road:"Road · சாலை", unclear:"Unclear · தெளிவில்லை"};
+const STAT = ["received","grouped","assigned","fixed"];
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = s => new Date(s).toLocaleString([], {day:"2-digit", month:"short", hour:"2-digit", minute:"2-digit"});
+const post = (u, b) => fetch(u, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(b)})
+  .then(async r => { if (!r.ok) alert((await r.json()).detail || "Error"); return r.ok; });
+let issues = [], open = new Set(), picked = new Set();
+
+async function load() {
+  issues = await (await fetch("/api/admin/issues")).json();
+  $("#simtag").hidden = !issues.some(i => i.simulated);
+  $("#upd").textContent = "Updated " + new Date().toLocaleTimeString();
+  render(); open.forEach(loadDetail);
+}
+function render() {
+  if (!issues.length) { $("#root").innerHTML = '<div class="empty">No complaints yet.</div>'; return; }
+  const byWard = {};
+  issues.forEach(i => (byWard[i.ward ?? 0] ||= []).push(i));
+  const wards = Object.keys(byWard).map(Number).sort((a, b) => (a || 999) - (b || 999));
+  $("#root").innerHTML = wards.map(w => {
+    const list = byWard[w].sort((a, b) => b.spike - a.spike || b.count - a.count);
+    const sp = list.filter(i => i.spike).length;
+    return `<section><h2>${w ? `Ward ${w} · வார்டு ${w}` : "Location unclear · இடம் தெரியவில்லை"}
+      ${sp ? `<span class="wardspike">${sp} spike${sp > 1 ? "s" : ""}</span>` : ""}</h2>
+      <div class="tw"><table><thead><tr><th></th><th>Issue</th><th>Impact</th><th>First report</th><th>Last report</th><th>Status</th><th></th></tr></thead><tbody>
+      ${list.map(row).join("")}</tbody></table></div></section>`;
+  }).join("");
+}
+function row(i) {
+  const name = i.label ? `<strong>${esc(i.label)}</strong><div class="muted">${CAT[i.category]}</div>` : `<strong>${CAT[i.category] || i.category}</strong>`;
+  const flags = i.flags.map(f => `<span class="badge b-flag">${esc(f)}</span>`).join("");
+  return `<tr class="${i.spike ? "spike" : ""}">
+    <td><input type="checkbox" data-pick="${i.id}" ${picked.has(i.id) ? "checked" : ""} aria-label="select group"></td>
+    <td>${name}<div>${flags}${i.simulated ? '<span class="badge" style="background:var(--turmeric);color:#12343b">SIMULATED</span>' : ""}</div></td>
+    <td><strong>${i.count}</strong> household${i.count === 1 ? "" : "s"} affected
+        ${i.spike ? `<div><span class="badge b-spike">SPIKE</span> <span class="muted">${i.last24} in 24h · 7-day avg ${i.avg7}/day</span></div>` : ""}</td>
+    <td>${fmt(i.first_at)}</td><td>${fmt(i.last_at)}</td>
+    <td><select data-status="${i.id}">${STAT.map(s => `<option ${s === i.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+    <td style="white-space:nowrap"><button class="btn" data-detail="${i.id}">${open.has(i.id) ? "Hide" : "Details"}</button>
+        <button class="btn" data-relabel="${i.id}">Relabel</button></td></tr>
+    ${open.has(i.id) ? `<tr class="detail"><td></td><td colspan="6" id="det${i.id}">Loading…</td></tr>` : ""}`;
+}
+async function loadDetail(id) {
+  const cs = await (await fetch(`/api/admin/issues/${id}/complaints`)).json();
+  const el = $("#det" + id); if (!el) return;
+  el.innerHTML = cs.map(c => `<div class="c"><input type="checkbox" data-c="${c.id}" aria-label="select complaint">
+    <div><div>${esc(c.raw_text)}</div><div class="muted">#${c.reference} · ${fmt(c.created_at)} · ward ${c.ward ?? "?"} · ${esc(c.landmark || "no landmark")}
+    · ${c.duration ? esc(c.duration) : "no duration"} · confidence ${c.confidence ?? "n/a"} ${c.flags ? "· " + esc(c.flags) : ""}</div></div></div>`).join("")
+    + `<button class="btn" data-split="${id}">Split selected into a new group</button>`;
+}
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.dataset.pick) { t.checked ? picked.add(+t.dataset.pick) : picked.delete(+t.dataset.pick); }
+  if (t.dataset.status) { await post(`/api/admin/issues/${t.dataset.status}/status`, {status: t.value}); load(); }
+});
+document.addEventListener("click", async e => {
+  const d = e.target.dataset;
+  if (d.detail) { const id = +d.detail; open.has(id) ? open.delete(id) : open.add(id); render(); open.has(id) && loadDetail(id); }
+  if (d.relabel) {
+    const i = issues.find(x => x.id == d.relabel);
+    $("#d_label").value = i.label || ""; $("#d_cat").value = i.category; $("#d_ward").value = i.ward ?? "";
+    $("#dlg").dataset.id = i.id; $("#dlg").showModal();
+  }
+  if (d.split) {
+    const ids = [...document.querySelectorAll(`#det${d.split} [data-c]:checked`)].map(x => +x.dataset.c);
+    if (!ids.length) return alert("Tick the complaints to move into a new group.");
+    if (await post(`/api/admin/issues/${d.split}/split`, {complaint_ids: ids})) load();
+  }
+});
+$("#d_cat").innerHTML = Object.keys(CAT).filter(k => k !== "unclear").map(k => `<option value="${k}">${CAT[k]}</option>`).join("");
+$("#dform").addEventListener("submit", async e => {
+  if (e.submitter.value !== "ok") return;
+  const w = $("#d_ward").value;
+  await post(`/api/admin/issues/${$("#dlg").dataset.id}/relabel`, {label: $("#d_label").value, category: $("#d_cat").value, ward: w ? +w : null});
+  load();
+});
+$("#merge").onclick = async () => {
+  const ids = [...picked]; if (ids.length < 2) return alert("Tick two or more groups to merge.");
+  const into = issues.filter(i => picked.has(i.id)).sort((a, b) => b.count - a.count)[0].id;
+  if (confirm(`Merge ${ids.length} groups into the largest one?`) && await post("/api/admin/merge", {ids, into})) { picked.clear(); load(); }
+};
+$("#refresh").onclick = load;
+load(); setInterval(load, 20000);
+</script>
+</body>
+</html>

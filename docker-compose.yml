@@ -1,0 +1,13 @@
+services:
+  muraiyedu:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      MURAIYEDU_DB: ${MURAIYEDU_DB:-/data/muraiyedu.db}
+    volumes:
+      - muraiyedu-data:/data
+    restart: unless-stopped
+
+volumes:
+  muraiyedu-data:
